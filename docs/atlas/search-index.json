@@ -1,0 +1,16 @@
+{
+  "name": "chunk_text_index",
+  "type": "search",
+  "collection": "document_chunks",
+  "database": "rag_knowledge",
+  "definition": {
+    "mappings": {
+      "dynamic": false,
+      "fields": {
+        "chunkText": { "type": "string", "analyzer": "lucene.english" },
+        "sourceDocument": { "type": "string", "analyzer": "lucene.keyword" },
+        "documentId": { "type": "token" }
+      }
+    }
+  }
+}

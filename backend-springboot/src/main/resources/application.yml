@@ -1,0 +1,135 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: rag-embedded-vector-assistant
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${RAG_MAX_FILE_SIZE:20MB}
+      max-request-size: ${RAG_MAX_FILE_SIZE:20MB}
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27018/?directConnection=true}
+      database: ${MONGODB_DATABASE:rag_knowledge}
+      auto-index-creation: true
+
+# ---------------------------------------------------------------------------
+# GitHub Copilot SDK (chat). Embeddings use the local all-MiniLM-L6-v2 model (384-d, no key needed).
+# ---------------------------------------------------------------------------
+copilot:
+  enabled: ${COPILOT_ENABLED:true}
+  # Token with Copilot access (fine-grained PAT with "Copilot Requests" permission, or `gh auth token`).
+  # Empty = use the logged-in GitHub/Copilot CLI user or GH_TOKEN / GITHUB_TOKEN from the environment.
+  github-token: ${COPILOT_GITHUB_TOKEN:}
+  # Empty = the account's default Copilot model (e.g. set claude-sonnet-5.5 or gpt-6.1-terra)
+  model: ${COPILOT_MODEL:}
+  base-directory: ${COPILOT_BASE_DIRECTORY:${java.io.tmpdir}/rag-copilot}
+  startup-timeout: ${COPILOT_STARTUP_TIMEOUT:PT60S}
+  request-timeout: ${COPILOT_REQUEST_TIMEOUT:PT120S}
+
+# ---------------------------------------------------------------------------
+# RAG behaviour
+# ---------------------------------------------------------------------------
+rag:
+  storage:
+    path: ${RAG_STORAGE_PATH:./data/uploads}
+    allowed-extensions: pdf,docx,txt
+  chunking:
+    chunk-size: ${RAG_CHUNK_SIZE:500}
+    chunk-overlap: ${RAG_CHUNK_OVERLAP:100}
+  embedding:
+    batch-size: ${RAG_EMBEDDING_BATCH_SIZE:64}
+  retrieval:
+    top-k: ${RAG_TOP_K:5}
+    num-candidates: ${RAG_NUM_CANDIDATES:100}
+    min-score: ${RAG_MIN_SCORE:0.45}
+    vector-weight: ${RAG_VECTOR_WEIGHT:0.7}
+    keyword-weight: ${RAG_KEYWORD_WEIGHT:0.3}
+    # Falls back to in-application similarity when Atlas Search / Vector Search are unavailable
+    fallback-enabled: ${RAG_SEARCH_FALLBACK_ENABLED:true}
+  atlas:
+    vector-index-name: ${ATLAS_VECTOR_INDEX:chunk_vector_index}
+    search-index-name: ${ATLAS_SEARCH_INDEX:chunk_text_index}
+    create-indexes-on-startup: ${ATLAS_CREATE_INDEXES:true}
+  chat:
+    memory-turns: ${RAG_MEMORY_TURNS:6}
+    query-rewrite: ${RAG_QUERY_REWRITE:true}
+  evaluation:
+    dataset: ${RAG_EVAL_DATASET:classpath:evaluation/evaluation-test-data.json}
+    use-llm-judge: ${RAG_EVAL_LLM_JUDGE:true}
+
+# ---------------------------------------------------------------------------
+# Security
+# ---------------------------------------------------------------------------
+security:
+  jwt:
+    # Base64 or plain text secret (>= 32 bytes). Random per-boot secret is generated when empty.
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:rag-embedded-vector-assistant}
+    ttl: ${JWT_TTL:PT8H}
+  users:
+    admin-username: ${APP_ADMIN_USERNAME:admin}
+    # Random password is generated and logged once when empty (local development only).
+    admin-password: ${APP_ADMIN_PASSWORD:}
+    user-username: ${APP_USER_USERNAME:analyst}
+    user-password: ${APP_USER_PASSWORD:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:8081}
+
+# ---------------------------------------------------------------------------
+# Observability
+# ---------------------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: RAG Embedded Vector Assistant
+    version: 1.0.0
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    persist-authorization: true
+
+logging:
+  level:
+    root: INFO
+    com.portfolio.rag: ${LOG_LEVEL:INFO}
+    org.mongodb.driver: WARN
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+logging:
+  structured:
+    format:
+      console: ecs
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}

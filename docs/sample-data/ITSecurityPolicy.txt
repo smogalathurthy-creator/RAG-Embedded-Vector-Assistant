@@ -1,0 +1,17 @@
+ACME AIRWAYS - INFORMATION SECURITY POLICY
+Version 2.0 - Effective March 1, 2026
+
+1. PASSWORDS
+Passwords must be at least 14 characters long and contain upper-case letters, lower-case letters, numbers and symbols. Passwords must be changed every 90 days and the last 12 passwords cannot be reused. Multi-factor authentication (MFA) is mandatory for all remote access, email and administrative accounts.
+
+2. DATA CLASSIFICATION
+Data is classified as Public, Internal, Confidential or Restricted. Passenger personal data and payment card data are classified as Restricted. Restricted data must be encrypted at rest using AES-256 and in transit using TLS 1.2 or higher.
+
+3. INCIDENT REPORTING
+Security incidents must be reported to the Security Operations Center (SOC) within 1 hour of discovery by calling the SOC hotline or emailing soc@acme-airways.example. Lost or stolen laptops and phones must be reported within 1 hour.
+
+4. ACCEPTABLE USE
+Company devices may not be used to install unapproved software. Personal cloud storage services must not be used to store company data. USB storage devices are blocked on corporate laptops unless an exception is approved by the CISO.
+
+5. SECURITY TRAINING
+All employees must complete security awareness training within 30 days of joining and annually thereafter. Phishing simulations are conducted every quarter.

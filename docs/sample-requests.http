@@ -1,0 +1,68 @@
+### Runnable in VS Code REST Client / IntelliJ HTTP Client
+@baseUrl = http://localhost:8080
+@password = change-me
+
+### Login
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "{{password}}" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### Upload a document
+POST {{baseUrl}}/api/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="file"; filename="HRPolicy.txt"
+Content-Type: text/plain
+
+< ./sample-data/HRPolicy.txt
+--boundary--
+
+### List documents
+GET {{baseUrl}}/api/documents
+Authorization: Bearer {{token}}
+
+### Hybrid search
+POST {{baseUrl}}/api/search
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "query": "How many PTO days do employees get?", "topK": 5, "mode": "HYBRID" }
+
+### Chat
+POST {{baseUrl}}/api/chat
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sessionId": "123", "question": "What are PTO policies?" }
+
+### Follow-up question (uses chat memory and query rewriting)
+POST {{baseUrl}}/api/chat
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sessionId": "123", "question": "Can I carry them over to next year?" }
+
+### Run evaluation
+POST {{baseUrl}}/api/evaluation/run
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "useLlmJudge": true }
+
+### Evaluation results
+GET {{baseUrl}}/api/evaluation/results?limit=20
+Authorization: Bearer {{token}}
+
+### Metrics
+GET {{baseUrl}}/api/metrics?days=14
+Authorization: Bearer {{token}}
+
+### Health
+GET {{baseUrl}}/actuator/health

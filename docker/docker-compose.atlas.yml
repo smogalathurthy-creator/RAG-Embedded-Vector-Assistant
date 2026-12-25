@@ -1,0 +1,10 @@
+# Override for using a MongoDB Atlas cloud cluster instead of the local Atlas container.
+# Usage: docker compose -f docker-compose.yml -f docker/docker-compose.atlas.yml up --build
+# Requires MONGODB_URI=mongodb+srv://... in .env
+services:
+  backend:
+    environment:
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI to your Atlas connection string}
+    depends_on: !reset {}
+  mongodb:
+    profiles: ["local-mongo"]

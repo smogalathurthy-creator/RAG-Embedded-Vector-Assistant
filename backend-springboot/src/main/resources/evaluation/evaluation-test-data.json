@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hr-001",
+    "question": "How many PTO days do new full-time employees receive per year?",
+    "expectedAnswer": "Full-time employees receive 15 PTO days annually during their first five years of service.",
+    "expectedSources": ["HRPolicy.txt"]
+  },
+  {
+    "id": "hr-002",
+    "question": "How many unused PTO days can be carried over and when do they expire?",
+    "expectedAnswer": "Up to 5 unused PTO days may be carried over into the next calendar year and they expire on March 31.",
+    "expectedSources": ["HRPolicy.txt"]
+  },
+  {
+    "id": "hr-003",
+    "question": "How long is paid parental leave for primary caregivers?",
+    "expectedAnswer": "Primary caregivers are entitled to 16 weeks of fully paid parental leave.",
+    "expectedSources": ["HRPolicy.txt"]
+  },
+  {
+    "id": "hr-004",
+    "question": "Can cabin crew work remotely?",
+    "expectedAnswer": "No. Operational roles such as pilots, cabin crew and ground handling staff are not eligible for remote work.",
+    "expectedSources": ["HRPolicy.txt"]
+  },
+  {
+    "id": "sec-001",
+    "question": "What is the minimum password length?",
+    "expectedAnswer": "Passwords must be at least 14 characters long.",
+    "expectedSources": ["ITSecurityPolicy.txt"]
+  },
+  {
+    "id": "sec-002",
+    "question": "How quickly must a security incident be reported?",
+    "expectedAnswer": "Security incidents must be reported to the Security Operations Center within 1 hour of discovery.",
+    "expectedSources": ["ITSecurityPolicy.txt"]
+  },
+  {
+    "id": "sec-003",
+    "question": "How must passenger personal data be encrypted?",
+    "expectedAnswer": "Passenger personal data is Restricted and must be encrypted at rest using AES-256 and in transit using TLS 1.2 or higher.",
+    "expectedSources": ["ITSecurityPolicy.txt"]
+  },
+  {
+    "id": "travel-001",
+    "question": "What is the daily meal allowance for international travel?",
+    "expectedAnswer": "The daily meal allowance for international travel is 100 USD.",
+    "expectedSources": ["TravelExpensePolicy.txt"]
+  },
+  {
+    "id": "travel-002",
+    "question": "When can business class be booked?",
+    "expectedAnswer": "Business class may be booked for flights of 6 hours or longer with director approval.",
+    "expectedSources": ["TravelExpensePolicy.txt"]
+  },
+  {
+    "id": "neg-001",
+    "question": "What is the company stock option vesting schedule?",
+    "expectedAnswer": "I cannot find the answer in the uploaded documents.",
+    "expectedSources": []
+  }
+]

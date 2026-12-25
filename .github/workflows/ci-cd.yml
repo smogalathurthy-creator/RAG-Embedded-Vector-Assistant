@@ -1,0 +1,183 @@
+# RAG Embedded Vector Assistant - CI/CD
+# build Angular -> build/test Spring Boot -> build & push Docker images -> deploy to Azure
+# (App Service staging slot + health gate + swap; Static Web Apps). See github-actions/README.md.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/rag-embedded-vector-backend
+  FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/rag-embedded-vector-frontend
+
+jobs:
+  frontend:
+    name: Build & test Angular
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-angular
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-angular/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests (headless Chrome)
+        run: npm run test:ci -- --code-coverage
+      - name: Production build
+        run: npm run build:prod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend-angular/dist/rag-ui/browser
+          retention-days: 7
+
+  backend:
+    name: Build & test Spring Boot
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-springboot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - name: Build and run tests
+        run: mvn -B verify
+      - name: Publish test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: backend-springboot/target/surefire-reports
+          retention-days: 7
+
+  infra-lint:
+    name: Validate Bicep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+  docker:
+    name: Build & push images
+    needs: [frontend, backend, infra-lint]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend-springboot
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.BACKEND_IMAGE }}:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+      - name: Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend-angular
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.FRONTEND_IMAGE }}:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy-backend:
+    name: Deploy API to Azure App Service
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: docker
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy image to staging slot
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          slot-name: staging
+          images: ${{ env.BACKEND_IMAGE }}:${{ needs.docker.outputs.tag }}
+      - name: Health gate on staging
+        run: |
+          url="https://${{ vars.AZURE_WEBAPP_NAME }}-staging.azurewebsites.net/actuator/health/readiness"
+          for i in $(seq 1 30); do
+            if curl -fsS "$url" | grep -q '"UP"'; then echo "staging healthy"; exit 0; fi
+            echo "waiting for staging ($i)..."; sleep 10
+          done
+          echo "::error::staging slot failed health check - production untouched"; exit 1
+      - name: Swap staging -> production
+        run: |
+          az webapp deployment slot swap \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ vars.AZURE_WEBAPP_NAME }}" \
+            --slot staging --target-slot production
+      - name: Verify production
+        run: curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/actuator/health"
+
+  deploy-frontend:
+    name: Deploy UI to Azure Static Web Apps
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [docker, deploy-backend]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+      - name: Write runtime config
+        env:
+          API_BASE_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+        run: printf '{\n  "apiBaseUrl": "%s"\n}\n' "$API_BASE_URL" > dist/config.json
+      - name: Deploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          skip_app_build: true
+          skip_api_build: true

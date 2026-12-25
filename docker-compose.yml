@@ -1,0 +1,65 @@
+# One-command local stack:  cp .env.example .env  (add COPILOT_GITHUB_TOKEN)  &&  docker compose up --build
+# - mongodb: MongoDB Atlas Local (supports $vectorSearch, $search and search index management)
+# - backend: Spring Boot RAG API         -> http://localhost:8080/swagger-ui.html
+# - frontend: Angular UI behind nginx    -> http://localhost:4200
+name: rag-embedded-vector
+
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    hostname: mongodb
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend-springboot
+    image: ${REGISTRY:-local}/rag-embedded-vector-backend:${TAG:-latest}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/?directConnection=true}
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-rag_knowledge}
+      COPILOT_GITHUB_TOKEN: ${COPILOT_GITHUB_TOKEN:-}
+      COPILOT_MODEL: ${COPILOT_MODEL:-}
+      ATLAS_CREATE_INDEXES: ${ATLAS_CREATE_INDEXES:-true}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200,http://localhost:8081}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - uploads:/app/data
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend-angular
+    image: ${REGISTRY:-local}/rag-embedded-vector-frontend:${TAG:-latest}
+    environment:
+      BACKEND_URL: http://backend:8080
+      API_BASE_URL: ""
+    ports:
+      - "${FRONTEND_PORT:-4200}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  mongo-config:
+  uploads:

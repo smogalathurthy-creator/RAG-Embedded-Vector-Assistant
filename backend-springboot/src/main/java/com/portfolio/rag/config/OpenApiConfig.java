@@ -1,0 +1,39 @@
+package com.portfolio.rag.config;
+
+import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * OpenAPI / Swagger UI configuration. Available at {@code /swagger-ui.html}.
+ */
+@Configuration
+public class OpenApiConfig {
+
+    private static final String BEARER = "bearerAuth";
+
+    /**
+     * @return OpenAPI definition with JWT bearer security
+     */
+    @Bean
+    public OpenAPI ragOpenApi() {
+        return new OpenAPI()
+                .info(new Info()
+                        .title("RAG Embedded Vector Assistant API")
+                        .version("1.0.0")
+                        .description("Document ingestion, hybrid retrieval (Atlas Vector Search + Atlas Search), "
+                                + "grounded chat with citations, RAG evaluation and usage metrics.")
+                        .contact(new Contact().name("Portfolio Project"))
+                        .license(new License().name("MIT")))
+                .components(new Components().addSecuritySchemes(BEARER, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")
+                        .description("Obtain a token from POST /api/auth/login")))
+                .addSecurityItem(new SecurityRequirement().addList(BEARER));
+    }
+}

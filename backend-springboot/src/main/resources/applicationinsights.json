@@ -1,0 +1,32 @@
+{
+  "role": {
+    "name": "rag-backend"
+  },
+  "sampling": {
+    "percentage": 50,
+    "overrides": [
+      {
+        "telemetryType": "request",
+        "attributes": [
+          { "key": "url.path", "value": "/actuator/health.*", "matchType": "regexp" }
+        ],
+        "percentage": 0
+      }
+    ]
+  },
+  "instrumentation": {
+    "logging": { "level": "INFO" },
+    "micrometer": { "enabled": true },
+    "mongo": { "enabled": true }
+  },
+  "customDimensions": {
+    "application": "rag-embedded-vector-assistant"
+  },
+  "preview": {
+    "captureControllerSpans": true
+  },
+  "selfDiagnostics": {
+    "destination": "console",
+    "level": "WARN"
+  }
+}

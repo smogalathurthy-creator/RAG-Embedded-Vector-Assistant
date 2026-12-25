@@ -1,0 +1,16 @@
+# Infrastructure only (MongoDB Atlas Local) for running backend/frontend from your IDE:
+#   docker compose -f docker/docker-compose.dev.yml up -d
+#   cd backend-springboot && mvn spring-boot:run
+#   cd frontend-angular && npm start
+name: rag-embedded-vector-dev
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-dev-data:/data/db
+      - mongo-dev-config:/data/configdb
+volumes:
+  mongo-dev-data:
+  mongo-dev-config:
